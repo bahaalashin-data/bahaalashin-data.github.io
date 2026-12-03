@@ -18,6 +18,7 @@
     <nav aria-label="Main">
       <ul>
         <li><a href="#about">About</a></li>
+        <li><a href="#skills">Skills</a></li>
         <li><a href="#experience">Experience</a></li>
         <li><a href="#projects">Projects</a></li>
         <li><a href="#courses">Courses</a></li>
@@ -70,13 +71,26 @@
   <section class="block" id="skills">
     <div class="wrap">
       <h2>Skills</h2>
-      <div class="skills">
-        <div><h3>Programming and automation</h3><p>Python, SQL, Flask, HTML/CSS/JavaScript</p></div>
-        <div><h3>Data processing</h3><p>ETL processes, PDF data extraction, data cleansing and validation</p></div>
-        <div><h3>Data quality</h3><p>Data quality assurance, root cause analysis, error categorization</p></div>
-        <div><h3>Reporting</h3><p>Power BI dashboards, advanced Excel</p></div>
-        <div><h3>Pipeline tooling (training)</h3><p>Apache Airflow, n8n</p></div>
-        <div><h3>Working style</h3><p>Attention to detail, cross-functional collaboration, problem solving</p></div>
+      <div class="skill-grid">
+        <div class="skill-group">
+          <h3>Data Engineering &amp; Automation</h3>
+          <div class="chips">
+            <span class="chip">Python</span><span class="chip">SQL</span><span class="chip">ETL Processes</span>
+            <span class="chip">Workflow Automation</span><span class="chip">PDF Data Extraction</span><span class="chip">Flask (Web Dashboards)</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Reporting &amp; Analytics</h3>
+          <div class="chips">
+            <span class="chip">Power BI</span><span class="chip">Advanced Excel</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Data Quality</h3>
+          <div class="chips">
+            <span class="chip">Data Cleansing &amp; Validation</span><span class="chip">Data Quality Assurance</span><span class="chip">Root Cause Analysis</span>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -136,8 +150,17 @@
 
   <section class="block" id="courses">
     <div class="wrap">
-      <h2>Courses</h2>
-      <div class="empty"><strong>Courses will be listed here.</strong>Training and certificates will be added soon.</div>
+      <h2>Training &amp; Courses</h2>
+      <ul class="course-list">
+        <li><span>The Complete SQL Bootcamp: Go from Zero to Hero</span><em>Udemy</em></li>
+        <li><span>SQL: Data Reporting and Analysis</span><em>LinkedIn Learning</em></li>
+        <li><span>Preparing Data for Analysis with Microsoft Excel</span><em>Microsoft</em></li>
+        <li><span>Extract, Transform and Load Data in Power BI</span><em>Microsoft</em></li>
+        <li><span>Getting Started with Python</span><em>LinkedIn Learning</em></li>
+        <li><span>Data Engineering Foundations</span><em>LinkedIn Learning</em></li>
+        <li><span>Data Engineering Pipeline Management with Apache Airflow</span><em>LinkedIn Learning</em></li>
+        <li><span>Build AI Agents and Automate Workflows with n8n</span><em>LinkedIn Learning</em></li>
+      </ul>
     </div>
   </section>
 
@@ -166,6 +189,88 @@
 <footer>
   <div class="wrap">Bahaa Zakaria Mohamed Ibrahim Lashin. Banha, Egypt.</div>
 </footer>
+
+<script>
+(function () {
+  const USER = "bahaalashin-data";
+  const TOPIC = "portfolio";
+  const CACHE_KEY = "gh-projects-v1";
+  const CACHE_MS = 30 * 60 * 1000;
+  const list = document.getElementById("projects-list");
+  if (!list) return;
+
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safePath = p => typeof p === "string" && !p.startsWith("/") && !p.includes("..") && !/^[a-z]+:/i.test(p);
+  const raw = (repo, branch, path) => `https://raw.githubusercontent.com/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const resolve = (r, href) => /^https:\/\//i.test(href) ? href : (safePath(href) ? raw(r.name, r.branch, href) : null);
+  const items = v => Array.isArray(v) ? v : (v ? [v] : []);
+
+  function readCache() {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(CACHE_KEY));
+      return c && Date.now() - c.t < CACHE_MS ? c.data : null;
+    } catch (e) { return null; }
+  }
+  function writeCache(data) {
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data })); } catch (e) {}
+  }
+
+  async function load() {
+    const cached = readCache();
+    if (cached) return cached;
+    const res = await fetch(`https://api.github.com/users/${USER}/repos?per_page=100&sort=pushed`);
+    if (!res.ok) throw new Error("GitHub API " + res.status);
+    const repos = (await res.json())
+      .filter(r => !r.fork && !r.archived && (r.topics || []).includes(TOPIC))
+      .map(r => ({ name: r.name, url: r.html_url, description: r.description, topics: r.topics, branch: r.default_branch, pushed: r.pushed_at }));
+    const data = await Promise.all(repos.map(async r => {
+      let meta = {};
+      try {
+        const m = await fetch(raw(r.name, r.branch, "portfolio.json"));
+        if (m.ok) meta = await m.json();
+      } catch (e) {}
+      return { repo: r, meta };
+    }));
+    data.sort((a, b) => (a.meta.order ?? 999) - (b.meta.order ?? 999) || b.repo.pushed.localeCompare(a.repo.pushed));
+    writeCache(data);
+    return data;
+  }
+
+  function card({ repo, meta }) {
+    const title = meta.title || repo.name.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const tagline = meta.tagline || repo.description || "";
+    const stack = items(meta.stack).length ? items(meta.stack) : repo.topics.filter(t => t !== TOPIC);
+    const shots = items(meta.screenshots).filter(s => safePath(s.src));
+    const links = [{ label: "View on GitHub", href: repo.url, primary: true }, ...items(meta.links)]
+      .map(l => ({ ...l, href: resolve(repo, l.href) })).filter(l => l.href);
+    const ulist = v => items(v).length ? `<ul>${items(v).map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
+    return `
+      <article class="proj-card">
+        ${meta.label ? `<span class="proj-label">${esc(meta.label)}</span>` : ""}
+        <h3>${esc(title)}</h3>
+        <p>${esc(tagline)}</p>
+        ${items(meta.problem).length ? `<h4>Business Problem</h4>${ulist(meta.problem)}` : ""}
+        ${items(meta.solution).length ? `<h4>Data Architecture &amp; Solution</h4>${ulist(meta.solution)}` : ""}
+        ${stack.length ? `<h4>Tech Stack</h4><div class="chips">${stack.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>` : ""}
+        ${shots.length ? `<div class="shots">${shots.map(s => {
+          const u = raw(repo.name, repo.branch, s.src);
+          return `<figure><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(s.caption || title)}" loading="lazy"></a>${s.caption ? `<figcaption>${esc(s.caption)}</figcaption>` : ""}</figure>`;
+        }).join("")}</div>` : ""}
+        <div class="proj-actions">${links.map(l =>
+          `<a class="proj-btn${l.primary ? " primary" : ""}" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</div>
+      </article>`;
+  }
+
+  load().then(data => {
+    list.innerHTML = data.length
+      ? data.map(card).join("")
+      : '<div class="empty"><strong>Case studies are on the way.</strong>New projects will appear here automatically.</div>';
+  }).catch(() => {
+    list.innerHTML = `<div class="empty"><strong>Projects couldn't load right now.</strong><a href="https://github.com/${USER}" target="_blank" rel="noopener">See my work on GitHub</a></div>`;
+  });
+})();
+</script>
 
 </body>
 </html>
