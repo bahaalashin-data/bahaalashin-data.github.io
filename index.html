@@ -194,7 +194,7 @@
 (function () {
   const USER = "bahaalashin-data";
   const TOPIC = "portfolio";
-  const CACHE_KEY = "gh-projects-v1";
+  const CACHE_KEY = "gh-projects-v2";
   const CACHE_MS = 30 * 60 * 1000;
   const list = document.getElementById("projects-list");
   if (!list) return;
@@ -202,7 +202,7 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
     c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safePath = p => typeof p === "string" && !p.startsWith("/") && !p.includes("..") && !/^[a-z]+:/i.test(p);
-  const raw = (repo, branch, path) => `https://raw.githubusercontent.com/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const raw = (repo, branch, path) => `https://raw.githubusercontent.com/${encodeURIComponent(USER)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${path.split("/").map(encodeURIComponent).join("/")}`;
   const resolve = (r, href) => /^https:\/\//i.test(href) ? href : (safePath(href) ? raw(r.name, r.branch, href) : null);
   const items = v => Array.isArray(v) ? v : (v ? [v] : []);
 
