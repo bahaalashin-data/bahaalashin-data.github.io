@@ -309,7 +309,7 @@
       return res.json();
     })
     .then(files => files
-      .filter(file => file.type === "file" && /\.md$/i.test(file.name))
+      .filter(file => file.type === "file" && /\.md$/i.test(file.name) && !/^readme\.md$/i.test(file.name))
       .sort((a, b) => b.name.localeCompare(a.name)))
     .then(async files => {
       if (!files.length) {
