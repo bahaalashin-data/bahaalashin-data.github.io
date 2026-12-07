@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Article | Bahaa Lashin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .article-wrap{max-width:820px;margin:0 auto;padding:56px 24px 88px}
+    .article-back{display:inline-block;margin-bottom:24px;text-decoration:none;border-bottom:3px solid var(--amber)}
+    .article-content h1{font:800 clamp(2.2rem,6vw,4rem)/1.05 var(--display);margin-bottom:28px}
+    .article-content h2,.article-content h3{font-family:var(--display);margin:36px 0 12px}
+    .article-content p{margin:12px 0}
+    .article-content ul,.article-content ol{margin:12px 0 12px 24px}
+    .article-content li{margin:6px 0}
+    .article-content blockquote{border-left:4px solid var(--amber);padding-left:18px;color:var(--muted)}
+    .article-content pre{overflow-x:auto;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+    .article-content code{font-family:Consolas,monospace}
+    .article-content table{width:100%;border-collapse:collapse;margin:20px 0;font-size:.92rem}
+    .article-content th,.article-content td{border:1px solid var(--line);padding:10px;text-align:left}
+    .article-content img{max-width:100%;height:auto;border-radius:8px}
+  </style>
+</head>
+<body>
+  <main class="article-wrap">
+    <a class="article-back" href="../index.html#blog">← Back to Blog</a>
+    <article id="article" class="article-content">
+      <div class="empty"><strong>Loading article…</strong></div>
+    </article>
+  </main>
+
+  <script>
+  (function () {
+    const USER = "bahaalashin-data";
+    const REPO = "bahaalashin-blog";
+    const BRANCH = "main";
+    const article = document.getElementById("article");
+    const file = new URLSearchParams(location.search).get("file");
+
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+      c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function inline(md) {
+      let html = esc(md);
+      html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, src) => {
+        if (src.startsWith("./")) {
+          src = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${src.slice(2)}`;
+        }
+        return `<img src="${esc(src)}" alt="${esc(alt)}">`;
+      });
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+      html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      return html;
+    }
+
+    function markdown(md) {
+      const lines = md.replace(/\r/g, "").split("\n");
+      let html = "";
+      let listType = null;
+      let inCode = false;
+      let code = [];
+
+      function closeList() {
+        if (listType) html += `</${listType}>`;
+        listType = null;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.trim().startsWith("```")) {
+          closeList();
+          if (inCode) {
+            html += `<pre><code>${esc(code.join("\n"))}</code></pre>`;
+            code = [];
+          }
+          inCode = !inCode;
+          continue;
+        }
+        if (inCode) {
+          code.push(line);
+          continue;
+        }
+        if (!line.trim()) {
+          closeList();
+          continue;
+        }
+        const heading = line.match(/^(#{1,6})\s+(.+)$/);
+        if (heading) {
+          closeList();
+          const level = heading[1].length;
+          html += `<h${level}>${inline(heading[2])}</h${level}>`;
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) {
+          closeList();
+          html += "<hr>";
+          continue;
+        }
+        if (/^\|.*\|$/.test(line.trim()) && i + 1 < lines.length && /^\|.*---.*\|$/.test(lines[i + 1].trim())) {
+          closeList();
+          const headers = line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+          i += 2;
+          const rows = [];
+          while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+            rows.push(lines[i].trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+            i++;
+          }
+          i--;
+          html += "<table><thead><tr>" + headers.map(c => `<th>${inline(c)}</th>`).join("") + "</tr></thead>";
+          html += "<tbody>" + rows.map(row => "<tr>" + row.map(c => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+          continue;
+        }
+        const unordered = line.match(/^[-*]\s+(.+)$/);
+        const ordered = line.match(/^\d+\.\s+(.+)$/);
+        if (unordered || ordered) {
+          const nextType = unordered ? "ul" : "ol";
+          if (listType !== nextType) {
+            closeList();
+            listType = nextType;
+            html += `<${nextType}>`;
+          }
+          html += `<li>${inline((unordered || ordered)[1])}</li>`;
+          continue;
+        }
+        closeList();
+        html += `<p>${inline(line)}</p>`;
+      }
+      closeList();
+      return html;
+    }
+
+    if (!file || !/^[a-zA-Z0-9._-]+\.md$/.test(file)) {
+      article.innerHTML = '<div class="empty"><strong>Article not found.</strong></div>';
+      return;
+    }
+
+    fetch(`https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${encodeURIComponent(file)}`)
+      .then(res => {
+        if (!res.ok) throw new Error("Article unavailable");
+        return res.text();
+      })
+      .then(md => {
+        article.innerHTML = markdown(md);
+        const title = article.querySelector("h1");
+        document.title = (title ? title.textContent : file.replace(/\.md$/i, "")) + " | Bahaa Lashin";
+      })
+      .catch(() => {
+        article.innerHTML = '<div class="empty"><strong>Article could not load.</strong><a href="../index.html#blog">Back to Blog</a></div>';
+      });
+  })();
+  </script>
+</body>
+</html>

@@ -38,7 +38,7 @@
       <p class="badge">Available for opportunities</p>
       <h1>I turn messy technical data into data teams can trust.</h1>
       <p class="lead">Data Engineer building on 10+ years of data processing: extraction, validation, automation and reporting. I work with Python, SQL and Power BI.</p>
-      <p class="meta">Banha, Egypt. Open to relocation to Canada with an employer-sponsored work permit.</p>
+      <p class="meta">Banha, Egypt.</p>
       <div class="actions">
         <a class="btn primary" href="#experience">See my experience</a>
         <a class="btn ghost" href="assets/Bahaa-Lashin-CV.pdf" download>Download CV</a>
@@ -167,7 +167,9 @@
   <section class="block" id="blog">
     <div class="wrap">
       <h2>Blog</h2>
-      <div class="empty"><strong>No posts yet.</strong>Notes on data work, tools and lessons learned will appear here.</div>
+      <div id="blog-list" class="post-grid">
+        <div class="empty"><strong>Loading articles…</strong></div>
+      </div>
     </div>
   </section>
 
@@ -179,6 +181,7 @@
         <p style="margin-top:12px"><a class="mail" href="mailto:eng.bahaa.lasheen@gmail.com">eng.bahaa.lasheen@gmail.com</a></p>
         <ul>
           <li><a href="https://www.linkedin.com/in/bahaa-lasheen-data-processing-analyst">LinkedIn</a></li>
+          <li><a href="https://wa.me/201063392884" target="_blank" rel="noopener">WhatsApp</a></li>
           <li><a href="assets/Bahaa-Lashin-CV.pdf" download>Download CV</a></li>
         </ul>
       </div>
@@ -187,7 +190,7 @@
 </main>
 
 <footer>
-  <div class="wrap">Bahaa Zakaria Mohamed Ibrahim Lashin. Banha, Egypt.</div>
+  <div class="wrap">Bahaa Lashin. Banha, Egypt.</div>
 </footer>
 
 <script>
@@ -269,6 +272,73 @@
   }).catch(() => {
     list.innerHTML = `<div class="empty"><strong>Projects couldn't load right now.</strong><a href="https://github.com/${USER}" target="_blank" rel="noopener">See my work on GitHub</a></div>`;
   });
+})();
+</script>
+
+<script>
+(function () {
+  const USER = "bahaalashin-data";
+  const REPO = "bahaalashin-blog";
+  const BRANCH = "main";
+  const list = document.getElementById("blog-list");
+  if (!list) return;
+
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function titleFromMarkdown(md, filename) {
+    const heading = md.match(/^#\s+(.+)$/m);
+    if (heading) return heading[1].replace(/[*_`]/g, "").trim();
+    return filename.replace(/\.md$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function summaryFromMarkdown(md) {
+    const plain = md
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/[*_`>|]/g, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\n+/g, " ")
+      .trim();
+    return plain.slice(0, 180).replace(/\s+\S*$/, "") + (plain.length > 180 ? "…" : "");
+  }
+
+  fetch(`https://api.github.com/repos/${USER}/${REPO}/contents?ref=${BRANCH}`)
+    .then(res => {
+      if (!res.ok) throw new Error("GitHub API " + res.status);
+      return res.json();
+    })
+    .then(files => files
+      .filter(file => file.type === "file" && /\.md$/i.test(file.name))
+      .sort((a, b) => b.name.localeCompare(a.name)))
+    .then(async files => {
+      if (!files.length) {
+        list.innerHTML = '<div class="empty"><strong>No posts yet.</strong>New articles will appear here automatically.</div>';
+        return;
+      }
+
+      const posts = await Promise.all(files.map(async file => {
+        try {
+          const res = await fetch(file.download_url);
+          if (!res.ok) return { file, md: "" };
+          return { file, md: await res.text() };
+        } catch (error) {
+          return { file, md: "" };
+        }
+      }));
+
+      list.innerHTML = posts.map(({ file, md }) => `
+        <article class="post-card">
+          <p class="post-meta">Data Engineering Article</p>
+          <h3><a href="blog/article.html?file=${encodeURIComponent(file.name)}">${esc(titleFromMarkdown(md, file.name))}</a></h3>
+          ${md ? `<p>${esc(summaryFromMarkdown(md))}</p>` : ""}
+          <a class="post-link" href="blog/article.html?file=${encodeURIComponent(file.name)}">Read article →</a>
+        </article>
+      `).join("");
+    })
+    .catch(() => {
+      list.innerHTML = `<div class="empty"><strong>Articles couldn't load right now.</strong><a href="https://github.com/${USER}/${REPO}" target="_blank" rel="noopener">Browse articles on GitHub</a></div>`;
+    });
 })();
 </script>
 
