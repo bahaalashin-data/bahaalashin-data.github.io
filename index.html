@@ -303,6 +303,24 @@
     return plain.slice(0, 180).replace(/\s+\S*$/, "") + (plain.length > 180 ? "…" : "");
   }
 
+  function imageFromMarkdown(md) {
+    const match = md.match(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]+")?\)/);
+    if (!match) return null;
+
+    const alt = match[1];
+    let src = match[2];
+    if (/^https?:\/\//i.test(src)) return { src, alt };
+
+    src = src.replace(/^\.?\//, "");
+    if (!src || src.includes("..") || /^[a-z]+:/i.test(src)) return null;
+
+    const encodedPath = src.split("/").map(encodeURIComponent).join("/");
+    return {
+      src: `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${encodedPath}`,
+      alt
+    };
+  }
+
   fetch(`https://api.github.com/repos/${USER}/${REPO}/contents?ref=${BRANCH}`)
     .then(res => {
       if (!res.ok) throw new Error("GitHub API " + res.status);
@@ -329,10 +347,18 @@
 
       list.innerHTML = posts.map(({ file, md }) => `
         <article class="post-card">
-          <p class="post-meta">Data Engineering Article</p>
-          <h3><a href="blog/article.html?file=${encodeURIComponent(file.name)}">${esc(titleFromMarkdown(md, file.name))}</a></h3>
-          ${md ? `<p>${esc(summaryFromMarkdown(md))}</p>` : ""}
-          <a class="post-link" href="blog/article.html?file=${encodeURIComponent(file.name)}">Read article →</a>
+          ${(() => {
+            const image = imageFromMarkdown(md);
+            return image
+              ? `<a class="post-image" href="blog/article.html?file=${encodeURIComponent(file.name)}"><img src="${esc(image.src)}" alt="${esc(image.alt || titleFromMarkdown(md, file.name))}" loading="lazy"></a>`
+              : "";
+          })()}
+          <div class="post-card-content">
+            <p class="post-meta">Data Engineering Article</p>
+            <h3><a href="blog/article.html?file=${encodeURIComponent(file.name)}">${esc(titleFromMarkdown(md, file.name))}</a></h3>
+            ${md ? `<p>${esc(summaryFromMarkdown(md))}</p>` : ""}
+            <a class="post-link" href="blog/article.html?file=${encodeURIComponent(file.name)}">Read article →</a>
+          </div>
         </article>
       `).join("");
     })
