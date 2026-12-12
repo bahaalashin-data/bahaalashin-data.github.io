@@ -204,7 +204,7 @@
   const CACHE_MS = 30 * 60 * 1000;
   const list = document.getElementById("projects-list");
   const filters = document.getElementById("project-filters");
-  const categories = ["Dashboard", "Tools", "Data Engineer"];
+  const categories = ["Data Engineer", "Dashboard", "Tools"];
   if (!list) return;
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
@@ -281,29 +281,35 @@
   }
 
   function renderFilters() {
-    filters.innerHTML = ["All", ...categories].map((category, index) =>
-      `<button class="project-filter${index === 0 ? " active" : ""}" type="button" data-filter="${esc(category)}" aria-pressed="${index === 0}">${esc(category)}</button>`
+    const defaultCategory = categories[0];
+    filters.innerHTML = [...categories, "All"].map(category =>
+      `<button class="project-filter${category === defaultCategory ? " active" : ""}" type="button" data-filter="${esc(category)}" aria-pressed="${category === defaultCategory}">${esc(category)}</button>`
     ).join("");
     filters.hidden = false;
-    filters.addEventListener("click", event => {
-      const button = event.target.closest("button[data-filter]");
-      if (!button) return;
-      const selected = button.dataset.filter;
+
+    function applyFilter(selected) {
       filters.querySelectorAll("button[data-filter]").forEach(filter => {
-        const active = filter === button;
+        const active = filter.dataset.filter === selected;
         filter.classList.toggle("active", active);
         filter.setAttribute("aria-pressed", String(active));
       });
       list.querySelectorAll(".proj-card").forEach(project => {
         project.hidden = selected !== "All" && project.dataset.category !== selected;
       });
+    }
+
+    filters.addEventListener("click", event => {
+      const button = event.target.closest("button[data-filter]");
+      if (!button) return;
+      applyFilter(button.dataset.filter);
     });
+    applyFilter(defaultCategory);
   }
 
   load().then(data => {
     if (data.length) {
-      renderFilters();
       list.innerHTML = data.map(card).join("");
+      renderFilters();
     } else {
       list.innerHTML = '<div class="empty"><strong>Case studies are on the way.</strong>New projects will appear here automatically.</div>';
     }
