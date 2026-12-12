@@ -69,6 +69,11 @@ section.block{padding:64px 0;border-top:1px solid var(--line)}
 .empty{padding:28px;border:2px dashed #B9B6AC;border-radius:8px;color:var(--muted);background:var(--surface)}
 .empty strong{display:block;color:var(--ink);margin-bottom:4px}
 
+.project-filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+.project-filter{padding:8px 16px;border:1px solid var(--ink);border-radius:999px;background:var(--surface);color:var(--ink);font:600 .95rem var(--body);cursor:pointer}
+.project-filter:hover,.project-filter.active{background:var(--amber);border-color:var(--amber)}
+.project-filter:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
 .proj-grid{display:grid;gap:28px}
 .proj-card{background:var(--card,#fff);border:1px solid var(--line,#e4e0d6);border-radius:14px;padding:28px}
 .proj-card h3{margin:0 0 4px}

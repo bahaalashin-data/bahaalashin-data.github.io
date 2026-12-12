@@ -142,8 +142,11 @@
   <section class="block" id="projects">
     <div class="wrap">
       <h2>Projects</h2>
-      <div id="projects-list" class="proj-grid">
-        <div class="empty"><strong>Loading projects…</strong></div>
+      <div>
+        <div id="project-filters" class="project-filters" role="group" aria-label="Filter projects" hidden></div>
+        <div id="projects-list" class="proj-grid">
+          <div class="empty"><strong>Loading projects…</strong></div>
+        </div>
       </div>
     </div>
   </section>
@@ -200,6 +203,8 @@
   const CACHE_KEY = "gh-projects-v2";
   const CACHE_MS = 30 * 60 * 1000;
   const list = document.getElementById("projects-list");
+  const filters = document.getElementById("project-filters");
+  const categories = ["Dashboard", "Tools", "Data Engineer"];
   if (!list) return;
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
@@ -208,6 +213,14 @@
   const raw = (repo, branch, path) => `https://raw.githubusercontent.com/${encodeURIComponent(USER)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${path.split("/").map(encodeURIComponent).join("/")}`;
   const resolve = (r, href) => /^https:\/\//i.test(href) ? href : (safePath(href) ? raw(r.name, r.branch, href) : null);
   const items = v => Array.isArray(v) ? v : (v ? [v] : []);
+
+  function categoryOf(repo) {
+    const topics = repo.topics.map(topic => topic.toLowerCase().replace(/_/g, "-"));
+    if (topics.includes("dashboard")) return "Dashboard";
+    if (topics.includes("tool") || topics.includes("tools")) return "Tools";
+    if (topics.includes("data-engineer") || topics.includes("data-engineering")) return "Data Engineer";
+    return null;
+  }
 
   function readCache() {
     try {
@@ -241,6 +254,7 @@
   }
 
   function card({ repo, meta }) {
+    const category = categoryOf(repo);
     const title = meta.title || repo.name.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     const tagline = meta.tagline || repo.description || "";
     const stack = items(meta.stack).length ? items(meta.stack) : repo.topics.filter(t => t !== TOPIC);
@@ -249,7 +263,8 @@
       .map(l => ({ ...l, href: resolve(repo, l.href) })).filter(l => l.href);
     const ulist = v => items(v).length ? `<ul>${items(v).map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : "";
     return `
-      <article class="proj-card">
+      <article class="proj-card" data-category="${esc(category || "")}">
+        ${category ? `<span class="proj-label">${esc(category)}</span>` : ""}
         ${meta.label ? `<span class="proj-label">${esc(meta.label)}</span>` : ""}
         <h3>${esc(title)}</h3>
         <p>${esc(tagline)}</p>
@@ -265,10 +280,33 @@
       </article>`;
   }
 
+  function renderFilters() {
+    filters.innerHTML = ["All", ...categories].map((category, index) =>
+      `<button class="project-filter${index === 0 ? " active" : ""}" type="button" data-filter="${esc(category)}" aria-pressed="${index === 0}">${esc(category)}</button>`
+    ).join("");
+    filters.hidden = false;
+    filters.addEventListener("click", event => {
+      const button = event.target.closest("button[data-filter]");
+      if (!button) return;
+      const selected = button.dataset.filter;
+      filters.querySelectorAll("button[data-filter]").forEach(filter => {
+        const active = filter === button;
+        filter.classList.toggle("active", active);
+        filter.setAttribute("aria-pressed", String(active));
+      });
+      list.querySelectorAll(".proj-card").forEach(project => {
+        project.hidden = selected !== "All" && project.dataset.category !== selected;
+      });
+    });
+  }
+
   load().then(data => {
-    list.innerHTML = data.length
-      ? data.map(card).join("")
-      : '<div class="empty"><strong>Case studies are on the way.</strong>New projects will appear here automatically.</div>';
+    if (data.length) {
+      renderFilters();
+      list.innerHTML = data.map(card).join("");
+    } else {
+      list.innerHTML = '<div class="empty"><strong>Case studies are on the way.</strong>New projects will appear here automatically.</div>';
+    }
   }).catch(() => {
     list.innerHTML = `<div class="empty"><strong>Projects couldn't load right now.</strong><a href="https://github.com/${USER}" target="_blank" rel="noopener">See my work on GitHub</a></div>`;
   });
